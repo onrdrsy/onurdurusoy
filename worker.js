@@ -1,5 +1,5 @@
 /**
- * Cloudflare Worker: Spotify Now Playing / Recently Played Proxy
+ * Cloudflare Worker: Spotify Now Playing & Recently Played Proxy
  *
  * Gerekli Secrets (Cloudflare Dashboard > Worker > Settings > Variables and Secrets):
  * - SPOTIFY_CLIENT_ID
@@ -9,7 +9,7 @@
 
 const TOKEN_ENDPOINT = 'https://accounts.spotify.com/api/token';
 const NOW_PLAYING_ENDPOINT = 'https://api.spotify.com/v1/me/player/currently-playing';
-const RECENTLY_PLAYED_ENDPOINT = 'https://api.spotify.com/v1/me/player/recently-played?limit=1';
+const RECENTLY_PLAYED_ENDPOINT = 'https://api.spotify.com/v1/me/player/recently-played?limit=10';
 
 let cachedAccessToken = null;
 let tokenExpiresAt = 0;
@@ -77,18 +77,50 @@ async function spotifyFetch(url, env) {
   return res;
 }
 
-function formatTrack(track, isPlaying) {
-  const images = track.album?.images || [];
-  const image = images[1]?.url || images[0]?.url || '';
+function pickImage(track) {
+  const images = track?.album?.images || [];
+  return images[1]?.url || images[0]?.url || '';
+}
 
+function formatTrack(track, { isPlaying = false, progressMs = null, playedAt = null } = {}) {
   return {
+    id: track.id || null,
     name: track.name,
     artist: (track.artists || []).map((a) => a.name).join(', '),
     album: track.album?.name || '',
-    image,
+    image: pickImage(track),
     isPlaying,
+    progressMs: typeof progressMs === 'number' ? progressMs : null,
+    durationMs: typeof track.duration_ms === 'number' ? track.duration_ms : null,
+    playedAt,
     url: track.external_urls?.spotify || 'https://open.spotify.com',
   };
+}
+
+function buildRecentList(items, excludeTrackId, limit = 5) {
+  const seen = new Set();
+  if (excludeTrackId) seen.add(excludeTrackId);
+
+  const recent = [];
+  for (const item of items || []) {
+    const track = item?.track;
+    if (!track || !track.name) continue;
+    const key = track.id || `${track.name}::${track.artists?.[0]?.name || ''}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+
+    recent.push({
+      name: track.name,
+      artist: (track.artists || []).map((a) => a.name).join(', '),
+      image: pickImage(track),
+      url: track.external_urls?.spotify || 'https://open.spotify.com',
+      playedAt: item.played_at || null,
+    });
+
+    if (recent.length >= limit) break;
+  }
+
+  return recent;
 }
 
 export default {
@@ -109,32 +141,54 @@ export default {
     }
 
     try {
-      // 1. Önce şu an çalan şarkıyı kontrol et
-      const nowRes = await spotifyFetch(NOW_PLAYING_ENDPOINT, env);
+      // Şu an çalan ve son dinlenenleri paralel çek
+      const [nowRes, recentRes] = await Promise.all([
+        spotifyFetch(NOW_PLAYING_ENDPOINT, env),
+        spotifyFetch(RECENTLY_PLAYED_ENDPOINT, env),
+      ]);
+
+      let recentItems = [];
+      if (recentRes.ok) {
+        const recentData = await recentRes.json();
+        recentItems = recentData.items || [];
+      }
+
+      let primary = null;
 
       if (nowRes.status === 200) {
         const nowData = await nowRes.json();
         if (nowData?.item && nowData.currently_playing_type === 'track') {
-          return jsonResponse(formatTrack(nowData.item, Boolean(nowData.is_playing)));
+          primary = formatTrack(nowData.item, {
+            isPlaying: Boolean(nowData.is_playing),
+            progressMs: nowData.progress_ms,
+          });
         }
       } else if (nowRes.status !== 204) {
         throw new Error(`Currently playing API error: ${nowRes.status}`);
       }
 
-      // 2. Çalan şarkı yoksa (veya reklam/podcast ise) son dinlenen şarkıyı getir
-      const recentRes = await spotifyFetch(RECENTLY_PLAYED_ENDPOINT, env);
-      if (!recentRes.ok) {
-        throw new Error(`Recently played API error: ${recentRes.status}`);
+      if (!primary) {
+        if (!recentRes.ok) {
+          throw new Error(`Recently played API error: ${recentRes.status}`);
+        }
+        const lastItem = recentItems[0];
+        if (!lastItem?.track) {
+          return jsonResponse({ error: 'No track found' }, 404);
+        }
+        primary = formatTrack(lastItem.track, {
+          isPlaying: false,
+          playedAt: lastItem.played_at || null,
+        });
       }
 
-      const recentData = await recentRes.json();
-      const lastTrack = recentData.items?.[0]?.track;
+      const recent = buildRecentList(recentItems, primary.id, 5);
+      const { id, ...publicPrimary } = primary;
 
-      if (!lastTrack) {
-        return jsonResponse({ error: 'No track found' }, 404);
-      }
-
-      return jsonResponse(formatTrack(lastTrack, false));
+      return jsonResponse({
+        ...publicPrimary,
+        fetchedAt: Date.now(),
+        recent,
+      });
     } catch (err) {
       return jsonResponse({ error: 'Fetch error', message: err.message }, 500);
     }

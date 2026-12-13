@@ -154,8 +154,8 @@
             <div class="w-full max-w-sm flex flex-col items-center">
                 <div
                     class="w-full border border-paper-dark rounded-2xl p-1 bg-card shadow-[0_2px_10px_-4px_rgba(0,0,0,0.02)]">
-                    <div class="flex items-center gap-4 p-3">
-                        <!-- Dönem Plak İkonu -->
+                    <div class="flex items-center gap-3.5 p-3">
+                        <!-- Dönen Plak İkonu -->
                         <div id="music-record"
                             class="relative w-11 h-11 flex-shrink-0 rounded-full border border-paper-dark bg-paper overflow-hidden flex items-center justify-center animate-[spin_10s_linear_infinite]"
                             style="animation-play-state: paused;">
@@ -169,15 +169,50 @@
 
                         <a id="music-link" href="https://open.spotify.com/user/onrdrsy" target="_blank" rel="noopener noreferrer"
                             class="flex-1 min-w-0 hover:opacity-85 transition-opacity">
-                            <div class="flex items-center gap-1.5">
-                                <span id="music-status-dot" class="w-1.5 h-1.5 rounded-full bg-ink-light/40"></span>
-                                <span id="music-status-text"
-                                    class="font-serif text-sm text-ink truncate">Dinlediklerim</span>
+                            <div class="flex items-center justify-between gap-2">
+                                <div class="flex items-center gap-1.5 min-w-0">
+                                    <span id="music-status-dot" class="w-1.5 h-1.5 flex-shrink-0 rounded-full bg-ink-light/40"></span>
+                                    <span id="music-status-text"
+                                        class="font-serif text-sm text-ink truncate">Dinlediklerim</span>
+                                </div>
+                                <span id="music-time"
+                                    class="hidden text-[10px] font-sans text-ink-light/60 tabular-nums flex-shrink-0"></span>
                             </div>
                             <p id="music-track-name"
                                 class="text-[11px] text-ink-light font-sans tracking-wide mt-0.5 truncate">Güncel
                                 rotasyonum</p>
+                            <!-- İnce İlerleme Çubuğu -->
+                            <div id="music-progress-wrap"
+                                class="hidden mt-2 h-[2px] w-full rounded-full bg-paper-dark/80 overflow-hidden">
+                                <div id="music-progress-bar"
+                                    class="h-full w-0 rounded-full bg-ink/70 transition-[width] duration-700 ease-linear"></div>
+                            </div>
                         </a>
+
+                        <!-- Son Dinlenenler Aç/Kapa Butonu -->
+                        <button id="music-recent-toggle" type="button"
+                            class="hidden w-8 h-8 flex-shrink-0 rounded-full items-center justify-center text-ink-light hover:text-ink hover:bg-paper-dark/40 transition-all duration-300"
+                            aria-expanded="false" aria-controls="music-recent-panel"
+                            aria-label="Son dinlenen şarkıları göster" title="Son dinlenenler">
+                            <svg id="music-recent-chevron" class="w-4 h-4 transition-transform duration-300" fill="none"
+                                viewBox="0 0 24 24" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"
+                                    d="M19 9l-7 7-7-7" />
+                            </svg>
+                        </button>
+                    </div>
+
+                    <!-- Açılır Son 5 Şarkı Çekmecesi -->
+                    <div id="music-recent-panel"
+                        class="grid grid-rows-[0fr] opacity-0 transition-all duration-300 ease-out">
+                        <div class="overflow-hidden">
+                            <div class="border-t border-paper-dark/50 px-2 pt-2.5 pb-2">
+                                <p class="px-2 pb-1.5 text-[10px] uppercase tracking-widest text-ink-light/60 font-sans">
+                                    Önceki dinlenenler
+                                </p>
+                                <div id="music-recent-list" class="flex flex-col gap-0.5"></div>
+                            </div>
+                        </div>
                     </div>
 
                     <!-- Platform Linkleri -->
@@ -270,11 +305,161 @@
         }
 
         // Şimdi Çalıyor (Spotify API proxy'si olan Cloudflare Worker adresi)
-        // Kendi Worker adresinizi yayına aldıktan sonra buraya yazın (örn: 'https://spotify-proxy.onur.workers.dev')
         const WORKER_URL = 'https://spotify-prox.onrdrsy1907.workers.dev';
+
+        const playbackState = {
+            isPlaying: false,
+            progressMs: null,
+            durationMs: null,
+            playedAt: null,
+            syncedAt: 0,
+            refetchTriggered: false
+        };
+        let lastFetchAt = 0;
+
+        function formatDuration(ms) {
+            const totalSec = Math.max(0, Math.floor(ms / 1000));
+            const min = Math.floor(totalSec / 60);
+            const sec = totalSec % 60;
+            return `${min}:${sec < 10 ? '0' : ''}${sec}`;
+        }
+
+        function formatRelativeTime(isoDate) {
+            if (!isoDate) return '';
+            const diffSec = Math.max(0, Math.floor((Date.now() - new Date(isoDate).getTime()) / 1000));
+            if (Number.isNaN(diffSec)) return '';
+            if (diffSec < 60) return 'az önce';
+            const min = Math.floor(diffSec / 60);
+            if (min < 60) return `${min} dk`;
+            const hour = Math.floor(min / 60);
+            if (hour < 24) return `${hour} sa`;
+            const day = Math.floor(hour / 24);
+            return `${day} gün`;
+        }
+
+        function safeUrl(url, fallback) {
+            return typeof url === 'string' && url.startsWith('https://') ? url : fallback;
+        }
+
+        function updateProgressUI() {
+            const progressWrap = document.getElementById('music-progress-wrap');
+            const progressBar = document.getElementById('music-progress-bar');
+            const timeEl = document.getElementById('music-time');
+
+            if (typeof playbackState.progressMs === 'number' && typeof playbackState.durationMs === 'number' && playbackState.durationMs > 0) {
+                const elapsed = playbackState.isPlaying
+                    ? playbackState.progressMs + (Date.now() - playbackState.syncedAt)
+                    : playbackState.progressMs;
+                const clamped = Math.min(Math.max(0, elapsed), playbackState.durationMs);
+                const percent = (clamped / playbackState.durationMs) * 100;
+
+                progressWrap.classList.remove('hidden');
+                progressBar.style.width = `${percent.toFixed(2)}%`;
+                progressBar.className = playbackState.isPlaying
+                    ? 'h-full rounded-full bg-ink/70 transition-[width] duration-700 ease-linear'
+                    : 'h-full rounded-full bg-ink-light/40 transition-[width] duration-300 ease-linear';
+
+                timeEl.textContent = `${formatDuration(clamped)} / ${formatDuration(playbackState.durationMs)}`;
+                timeEl.classList.remove('hidden');
+
+                // Şarkı bittiğinde bir sonraki parçayı yakalamak için bir kez yenile
+                if (playbackState.isPlaying && elapsed >= playbackState.durationMs + 1500 && !playbackState.refetchTriggered) {
+                    playbackState.refetchTriggered = true;
+                    fetchNowPlaying();
+                }
+            } else {
+                progressWrap.classList.add('hidden');
+                const rel = formatRelativeTime(playbackState.playedAt);
+                if (rel) {
+                    timeEl.textContent = rel;
+                    timeEl.classList.remove('hidden');
+                } else {
+                    timeEl.classList.add('hidden');
+                }
+            }
+        }
+
+        function renderRecentTracks(recent) {
+            const toggleBtn = document.getElementById('music-recent-toggle');
+            const listEl = document.getElementById('music-recent-list');
+            if (!toggleBtn || !listEl) return;
+
+            if (!Array.isArray(recent) || recent.length === 0) {
+                toggleBtn.classList.add('hidden');
+                toggleBtn.classList.remove('flex');
+                return;
+            }
+
+            toggleBtn.classList.remove('hidden');
+            toggleBtn.classList.add('flex');
+            listEl.replaceChildren();
+
+            recent.forEach(function (track) {
+                const link = document.createElement('a');
+                link.href = safeUrl(track.url, 'https://open.spotify.com/user/onrdrsy');
+                link.target = '_blank';
+                link.rel = 'noopener noreferrer';
+                link.className = 'flex items-center gap-2.5 px-2 py-1.5 rounded-xl hover:bg-paper-dark/30 transition-colors duration-200';
+
+                if (track.image && track.image.startsWith('https://')) {
+                    const img = document.createElement('img');
+                    img.src = track.image;
+                    img.alt = track.name || 'Album Art';
+                    img.loading = 'lazy';
+                    img.className = 'w-8 h-8 rounded-lg object-cover flex-shrink-0 border border-paper-dark/40';
+                    link.appendChild(img);
+                }
+
+                const textWrap = document.createElement('div');
+                textWrap.className = 'flex-1 min-w-0';
+
+                const title = document.createElement('p');
+                title.className = 'text-xs text-ink truncate';
+                title.textContent = track.name || '';
+                textWrap.appendChild(title);
+
+                const artist = document.createElement('p');
+                artist.className = 'text-[11px] text-ink-light truncate';
+                artist.textContent = track.artist || '';
+                textWrap.appendChild(artist);
+
+                link.appendChild(textWrap);
+
+                const rel = formatRelativeTime(track.playedAt);
+                if (rel) {
+                    const time = document.createElement('span');
+                    time.className = 'text-[10px] text-ink-light/60 flex-shrink-0 tabular-nums';
+                    time.textContent = rel;
+                    link.appendChild(time);
+                }
+
+                listEl.appendChild(link);
+            });
+        }
+
+        const recentToggleBtn = document.getElementById('music-recent-toggle');
+        const recentPanel = document.getElementById('music-recent-panel');
+        const recentChevron = document.getElementById('music-recent-chevron');
+
+        if (recentToggleBtn && recentPanel && recentChevron) {
+            recentToggleBtn.addEventListener('click', function () {
+                const isOpen = recentToggleBtn.getAttribute('aria-expanded') === 'true';
+                recentToggleBtn.setAttribute('aria-expanded', String(!isOpen));
+                if (isOpen) {
+                    recentPanel.classList.remove('grid-rows-[1fr]', 'opacity-100');
+                    recentPanel.classList.add('grid-rows-[0fr]', 'opacity-0');
+                    recentChevron.classList.remove('rotate-180');
+                } else {
+                    recentPanel.classList.remove('grid-rows-[0fr]', 'opacity-0');
+                    recentPanel.classList.add('grid-rows-[1fr]', 'opacity-100');
+                    recentChevron.classList.add('rotate-180');
+                }
+            });
+        }
 
         async function fetchNowPlaying() {
             if (!WORKER_URL) return;
+            lastFetchAt = Date.now();
 
             const record = document.getElementById('music-record');
             const cover = document.getElementById('music-cover');
@@ -290,34 +475,58 @@
 
                 if (data.name && data.artist) {
                     trackName.textContent = `${data.name} — ${data.artist}`;
-                    musicLink.href = data.url || 'https://open.spotify.com/user/onrdrsy';
+                    musicLink.href = safeUrl(data.url, 'https://open.spotify.com/user/onrdrsy');
 
                     if (data.isPlaying) {
                         statusText.textContent = 'Şu an çalıyor';
-                        statusDot.className = 'w-1.5 h-1.5 rounded-full bg-green-500 animate-pulse';
+                        statusDot.className = 'w-1.5 h-1.5 flex-shrink-0 rounded-full bg-green-500 animate-pulse';
                         record.style.animationPlayState = 'running';
                     } else {
                         statusText.textContent = 'Son dinlenen';
-                        statusDot.className = 'w-1.5 h-1.5 rounded-full bg-ink-light/40';
+                        statusDot.className = 'w-1.5 h-1.5 flex-shrink-0 rounded-full bg-ink-light/40';
                         record.style.animationPlayState = 'paused';
                     }
 
-                    if (data.image) {
+                    if (data.image && data.image.startsWith('https://')) {
                         cover.src = data.image;
                         cover.classList.remove('hidden');
                     } else {
                         cover.classList.add('hidden');
                     }
+
+                    playbackState.isPlaying = Boolean(data.isPlaying);
+                    playbackState.progressMs = typeof data.progressMs === 'number' ? data.progressMs : null;
+                    playbackState.durationMs = typeof data.durationMs === 'number' ? data.durationMs : null;
+                    playbackState.playedAt = data.playedAt || null;
+                    playbackState.syncedAt = Date.now();
+                    playbackState.refetchTriggered = false;
+
+                    updateProgressUI();
+                    renderRecentTracks(data.recent);
                 }
             } catch (error) {
                 console.error('Müzik bilgisi güncellenemedi:', error);
             }
         }
 
-        // İlk yüklemede çalıştır ve 30 saniyede bir güncelle
+        // İlk yüklemede çalıştır, sekme görünürken 30 saniyede bir güncelle
         if (WORKER_URL) {
             fetchNowPlaying();
-            setInterval(fetchNowPlaying, 30000);
+            setInterval(function () {
+                if (document.visibilityState === 'visible') {
+                    fetchNowPlaying();
+                }
+            }, 30000);
+            setInterval(function () {
+                if (playbackState.isPlaying && document.visibilityState === 'visible') {
+                    updateProgressUI();
+                }
+            }, 1000);
+            document.addEventListener('visibilitychange', function () {
+                if (document.visibilityState === 'visible' && Date.now() - lastFetchAt > 10000) {
+                    fetchNowPlaying();
+                }
+            });
         }
     </script>
 </body>
