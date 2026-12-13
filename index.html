@@ -167,7 +167,7 @@
                             <div id="music-record-hole" class="w-1.5 h-1.5 bg-paper rounded-full absolute z-20 shadow-sm"></div>
                         </div>
 
-                        <a id="music-link" href="https://www.last.fm/" target="_blank" rel="noopener noreferrer"
+                        <a id="music-link" href="https://open.spotify.com/user/onrdrsy" target="_blank" rel="noopener noreferrer"
                             class="flex-1 min-w-0 hover:opacity-85 transition-opacity">
                             <div class="flex items-center gap-1.5">
                                 <span id="music-status-dot" class="w-1.5 h-1.5 rounded-full bg-ink-light/40"></span>
@@ -269,7 +269,7 @@
             });
         }
 
-        // Şimdi Çalıyor (Last.fm API proxy'si olan Cloudflare Worker adresi)
+        // Şimdi Çalıyor (Spotify API proxy'si olan Cloudflare Worker adresi)
         // Kendi Worker adresinizi yayına aldıktan sonra buraya yazın (örn: 'https://spotify-proxy.onur.workers.dev')
         const WORKER_URL = 'https://spotify-prox.onrdrsy1907.workers.dev';
 
@@ -290,7 +290,7 @@
 
                 if (data.name && data.artist) {
                     trackName.textContent = `${data.name} — ${data.artist}`;
-                    musicLink.href = data.url || 'https://www.last.fm/';
+                    musicLink.href = data.url || 'https://open.spotify.com/user/onrdrsy';
 
                     if (data.isPlaying) {
                         statusText.textContent = 'Şu an çalıyor';
