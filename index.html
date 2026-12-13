@@ -474,7 +474,7 @@
                 const data = await response.json();
 
                 if (data.name && data.artist) {
-                    trackName.textContent = `${data.name} — ${data.artist}`;
+                    trackName.textContent = `${data.name} - ${data.artist}`;
                     musicLink.href = safeUrl(data.url, 'https://open.spotify.com/user/onrdrsy');
 
                     if (data.isPlaying) {
