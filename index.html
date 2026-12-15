@@ -527,6 +527,32 @@
                     fetchNowPlaying();
                 }
             });
+
+            // Çerezsiz, IP kayıtsız anonim ziyaret sayacı (oturum başına 1 kez)
+            try {
+                const params = new URLSearchParams(window.location.search);
+                if (params.get('me') === '1') {
+                    localStorage.setItem('durusoy_ignore_stats', '1');
+                    params.delete('me');
+                    const clean = window.location.pathname + (params.toString() ? '?' + params.toString() : '') + window.location.hash;
+                    history.replaceState(null, '', clean);
+                } else if (params.get('me') === '0') {
+                    localStorage.removeItem('durusoy_ignore_stats');
+                    params.delete('me');
+                    const clean = window.location.pathname + (params.toString() ? '?' + params.toString() : '') + window.location.hash;
+                    history.replaceState(null, '', clean);
+                }
+
+                if (localStorage.getItem('durusoy_ignore_stats') !== '1' && !sessionStorage.getItem('durusoy_counted')) {
+                    sessionStorage.setItem('durusoy_counted', '1');
+                    fetch(WORKER_URL + '/hit', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ ref: document.referrer || '' }),
+                        keepalive: true
+                    }).catch(function () {});
+                }
+            } catch (_) {}
         }
     </script>
 </body>
