@@ -223,16 +223,17 @@
             <div class="w-full max-w-sm flex flex-col items-center">
                 <div
                     class="w-full border border-paper-dark rounded-2xl p-1 bg-card backdrop-blur-sm shadow-[0_2px_10px_-4px_rgba(0,0,0,0.02)]">
-                    <div class="flex items-center gap-3 p-3">
+                    <div class="flex items-center gap-3.5 p-3">
                         <!-- İnteraktif Dönen Plak İkonu -->
                         <div id="music-record"
-                            class="relative w-11 h-11 flex-shrink-0 rounded-full border border-paper-dark bg-paper overflow-hidden flex items-center justify-center cursor-grab active:cursor-grabbing select-none touch-none">
-                            <div class="absolute inset-1 rounded-full border border-record"></div>
-                            <div class="absolute inset-2 rounded-full border border-record"></div>
+                            class="relative w-16 h-16 sm:w-[72px] sm:h-[72px] flex-shrink-0 rounded-full border border-paper-dark bg-paper overflow-hidden flex items-center justify-center cursor-grab active:cursor-grabbing select-none touch-none shadow-sm">
+                            <div class="absolute inset-1.5 rounded-full border border-record"></div>
+                            <div class="absolute inset-3 rounded-full border border-record"></div>
+                            <div class="absolute inset-5 rounded-full border border-record"></div>
                             <!-- Albüm Kapağı (Mevcutsa plağın tamamını kaplar) -->
                             <img id="music-cover" class="hidden absolute inset-0 w-full h-full object-cover rounded-full z-10 pointer-events-none" src="" alt="Album Art">
                             <!-- Plak Merkez Deliği (Her zaman en üstte kalır) -->
-                            <div id="music-record-hole" class="w-1.5 h-1.5 bg-paper rounded-full absolute z-20 shadow-sm pointer-events-none"></div>
+                            <div id="music-record-hole" class="w-2.5 h-2.5 bg-paper rounded-full border border-paper-dark/60 absolute z-20 shadow-sm pointer-events-none"></div>
                         </div>
 
                         <a id="music-link" href="https://open.spotify.com/user/onrdrsy" target="_blank" rel="noopener noreferrer"
