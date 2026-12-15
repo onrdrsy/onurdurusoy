@@ -41,6 +41,45 @@
             --color-card-bg: rgba(255, 255, 255, 0.03);
             --color-record-line: rgba(255, 255, 255, 0.08);
         }
+
+        .vote-icon-btn {
+            color: rgb(var(--color-ink-light));
+            opacity: 0.62;
+            transition: opacity 0.2s ease, color 0.2s ease, transform 0.2s ease;
+        }
+
+        .vote-icon-btn:hover {
+            opacity: 1;
+            color: rgb(var(--color-ink));
+        }
+
+        .vote-icon-btn[data-active="up"] {
+            opacity: 1;
+            color: #15803D;
+        }
+
+        html.dark .vote-icon-btn[data-active="up"] {
+            color: #4ADE80;
+        }
+
+        .vote-icon-btn[data-active="down"] {
+            opacity: 1;
+            color: #B91C1C;
+        }
+
+        html.dark .vote-icon-btn[data-active="down"] {
+            color: #F87171;
+        }
+
+        @keyframes votePop {
+            0% { transform: scale(1); }
+            45% { transform: scale(1.22); }
+            100% { transform: scale(1); }
+        }
+
+        .vote-pop {
+            animation: votePop 0.22s ease-out;
+        }
     </style>
 
     <!-- Theme Initialization Script (Sayfa yüklenirken beyaz/siyah patlamasını önler) -->
@@ -81,23 +120,53 @@
     </script>
 </head>
 
-<body class="bg-paper text-ink font-sans min-h-screen flex flex-col selection:bg-ink selection:text-paper antialiased">
+<body class="bg-paper text-ink font-sans min-h-screen flex flex-col selection:bg-ink selection:text-paper antialiased transition-colors duration-300 relative overflow-x-hidden">
 
-    <!-- Theme Toggle Button -->
-    <button id="theme-toggle"
-        class="absolute top-6 right-6 sm:top-8 sm:right-8 p-2 rounded-full hover:bg-paper-dark/50 transition-colors duration-300 text-ink-light hover:text-ink"
-        aria-label="Toggle Theme">
-        <svg id="theme-toggle-dark-icon" class="hidden w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"
-                d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" />
-        </svg>
-        <svg id="theme-toggle-light-icon" class="hidden w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"
-                d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" />
-        </svg>
-    </button>
+    <!-- Sakin Manyetik Nokta Arka Planı -->
+    <canvas id="magnetic-canvas"
+        class="fixed inset-0 w-full h-full pointer-events-none transition-opacity duration-500 z-0"></canvas>
 
-    <main class="flex-grow flex flex-col items-center py-24 px-6">
+    <!-- Sağ Üst Kontroller: Arka Plan Aç/Kapa & Tema -->
+    <div class="fixed top-6 right-6 sm:top-8 sm:right-8 z-20 flex items-center gap-1">
+        <button id="bg-toggle" type="button"
+            class="p-2 rounded-full hover:bg-paper-dark/50 transition-colors duration-300 text-ink-light hover:text-ink"
+            aria-pressed="true" aria-label="Arka plan hareketi" title="Arka plan hareketi">
+            <svg id="bg-icon-on" class="w-5 h-5" viewBox="0 0 24 24" fill="currentColor">
+                <circle cx="6" cy="6" r="1.15" />
+                <circle cx="12" cy="6" r="1.15" />
+                <circle cx="18" cy="6" r="1.15" />
+                <circle cx="6" cy="12" r="1.15" />
+                <circle cx="12" cy="12" r="1.15" />
+                <circle cx="18" cy="12" r="1.15" />
+                <circle cx="6" cy="18" r="1.15" />
+                <circle cx="12" cy="18" r="1.15" />
+                <circle cx="18" cy="18" r="1.15" />
+            </svg>
+            <svg id="bg-icon-off" class="hidden w-5 h-5 opacity-60" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                stroke-width="1.5">
+                <circle cx="6" cy="6" r="1.05" fill="currentColor" stroke="none" />
+                <circle cx="18" cy="6" r="1.05" fill="currentColor" stroke="none" />
+                <circle cx="6" cy="18" r="1.05" fill="currentColor" stroke="none" />
+                <circle cx="18" cy="18" r="1.05" fill="currentColor" stroke="none" />
+                <path stroke-linecap="round" d="M4 4l16 16" />
+            </svg>
+        </button>
+
+        <button id="theme-toggle"
+            class="p-2 rounded-full hover:bg-paper-dark/50 transition-colors duration-300 text-ink-light hover:text-ink"
+            aria-label="Toggle Theme">
+            <svg id="theme-toggle-dark-icon" class="hidden w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"
+                    d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" />
+            </svg>
+            <svg id="theme-toggle-light-icon" class="hidden w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"
+                    d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" />
+            </svg>
+        </button>
+    </div>
+
+    <main class="relative z-10 flex-grow flex flex-col items-center py-24 px-6">
 
         <div class="w-full max-w-md flex flex-col items-center">
 
@@ -153,18 +222,17 @@
             <!-- Müzik Bölümü -->
             <div class="w-full max-w-sm flex flex-col items-center">
                 <div
-                    class="w-full border border-paper-dark rounded-2xl p-1 bg-card shadow-[0_2px_10px_-4px_rgba(0,0,0,0.02)]">
-                    <div class="flex items-center gap-3.5 p-3">
-                        <!-- Dönen Plak İkonu -->
+                    class="w-full border border-paper-dark rounded-2xl p-1 bg-card backdrop-blur-sm shadow-[0_2px_10px_-4px_rgba(0,0,0,0.02)]">
+                    <div class="flex items-center gap-3 p-3">
+                        <!-- İnteraktif Dönen Plak İkonu -->
                         <div id="music-record"
-                            class="relative w-11 h-11 flex-shrink-0 rounded-full border border-paper-dark bg-paper overflow-hidden flex items-center justify-center animate-[spin_10s_linear_infinite]"
-                            style="animation-play-state: paused;">
+                            class="relative w-11 h-11 flex-shrink-0 rounded-full border border-paper-dark bg-paper overflow-hidden flex items-center justify-center cursor-grab active:cursor-grabbing select-none touch-none">
                             <div class="absolute inset-1 rounded-full border border-record"></div>
                             <div class="absolute inset-2 rounded-full border border-record"></div>
                             <!-- Albüm Kapağı (Mevcutsa plağın tamamını kaplar) -->
-                            <img id="music-cover" class="hidden absolute inset-0 w-full h-full object-cover rounded-full z-10" src="" alt="Album Art">
+                            <img id="music-cover" class="hidden absolute inset-0 w-full h-full object-cover rounded-full z-10 pointer-events-none" src="" alt="Album Art">
                             <!-- Plak Merkez Deliği (Her zaman en üstte kalır) -->
-                            <div id="music-record-hole" class="w-1.5 h-1.5 bg-paper rounded-full absolute z-20 shadow-sm"></div>
+                            <div id="music-record-hole" class="w-1.5 h-1.5 bg-paper rounded-full absolute z-20 shadow-sm pointer-events-none"></div>
                         </div>
 
                         <a id="music-link" href="https://open.spotify.com/user/onrdrsy" target="_blank" rel="noopener noreferrer"
@@ -183,23 +251,26 @@
                                 rotasyonum</p>
                             <!-- İnce İlerleme Çubuğu -->
                             <div id="music-progress-wrap"
-                                class="hidden mt-2 h-[2px] w-full rounded-full bg-paper-dark/80 overflow-hidden">
+                                class="hidden mt-2 h-[1.5px] w-full rounded-full bg-paper-dark/80 overflow-hidden">
                                 <div id="music-progress-bar"
-                                    class="h-full w-0 rounded-full bg-ink/70 transition-[width] duration-700 ease-linear"></div>
+                                    class="h-full w-0 rounded-full bg-ink/60 transition-[width] duration-700 ease-linear"></div>
                             </div>
                         </a>
 
-                        <!-- Son Dinlenenler Aç/Kapa Butonu -->
-                        <button id="music-recent-toggle" type="button"
-                            class="hidden w-8 h-8 flex-shrink-0 rounded-full items-center justify-center text-ink-light hover:text-ink hover:bg-paper-dark/40 transition-all duration-300"
-                            aria-expanded="false" aria-controls="music-recent-panel"
-                            aria-label="Son dinlenen şarkıları göster" title="Son dinlenenler">
-                            <svg id="music-recent-chevron" class="w-4 h-4 transition-transform duration-300" fill="none"
-                                viewBox="0 0 24 24" stroke="currentColor">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"
-                                    d="M19 9l-7 7-7-7" />
-                            </svg>
-                        </button>
+                        <!-- Minimal SVG Oylama + Son 5 Aç/Kapa -->
+                        <div class="flex items-center gap-1.5 flex-shrink-0">
+                            <div id="music-main-votes" class="flex items-center gap-2"></div>
+                            <button id="music-recent-toggle" type="button"
+                                class="hidden w-7 h-7 flex-shrink-0 rounded-full items-center justify-center text-ink-light hover:text-ink hover:bg-paper-dark/40 transition-all duration-300"
+                                aria-expanded="false" aria-controls="music-recent-panel"
+                                aria-label="Son dinlenen şarkıları göster" title="Son dinlenenler">
+                                <svg id="music-recent-chevron" class="w-4 h-4 transition-transform duration-300" fill="none"
+                                    viewBox="0 0 24 24" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"
+                                        d="M19 9l-7 7-7-7" />
+                                </svg>
+                            </button>
+                        </div>
                     </div>
 
                     <!-- Açılır Son 5 Şarkı Çekmecesi -->
@@ -237,7 +308,7 @@
     </main>
 
     <!-- Alt Bilgi -->
-    <footer class="pb-8 pt-4 text-center">
+    <footer class="relative z-10 pb-8 pt-4 text-center">
         <span class="text-[10px] tracking-widest text-ink-light/40 font-serif">durusoy.tr</span>
     </footer>
 
@@ -379,7 +450,378 @@
             }
         }
 
-        function renderRecentTracks(recent) {
+        // ==================== SAKİN MANYETİK NOKTA ARKA PLANI ====================
+        (function initMagneticBg() {
+            const canvas = document.getElementById('magnetic-canvas');
+            const bgToggle = document.getElementById('bg-toggle');
+            const bgIconOn = document.getElementById('bg-icon-on');
+            const bgIconOff = document.getElementById('bg-icon-off');
+            if (!canvas || !bgToggle) return;
+
+            const ctx = canvas.getContext('2d');
+            const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+            let bgEnabled = localStorage.bgMotion === 'off' ? false : (localStorage.bgMotion === 'on' ? true : !prefersReduced);
+            let rafId = null;
+            let dots = [];
+            let ripples = [];
+            const pointer = { x: -9999, y: -9999, vx: 0, vy: 0, lastX: -9999, lastY: -9999, active: false };
+
+            function syncToggleUI() {
+                bgToggle.setAttribute('aria-pressed', String(bgEnabled));
+                bgIconOn.classList.toggle('hidden', !bgEnabled);
+                bgIconOff.classList.toggle('hidden', bgEnabled);
+                canvas.style.opacity = bgEnabled ? '1' : '0';
+            }
+
+            function buildGrid() {
+                const w = window.innerWidth;
+                const h = window.innerHeight;
+                const dpr = Math.min(window.devicePixelRatio || 1, 2);
+                canvas.width = w * dpr;
+                canvas.height = h * dpr;
+                ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+                dots = [];
+                const spacing = w < 640 ? 34 : 38;
+                const cols = Math.ceil(w / spacing) + 1;
+                const rows = Math.ceil(h / spacing) + 1;
+                const startX = (w - (cols - 1) * spacing) / 2;
+                const startY = (h - (rows - 1) * spacing) / 2;
+
+                for (let r = 0; r < rows; r++) {
+                    for (let c = 0; c < cols; c++) {
+                        const ox = startX + c * spacing;
+                        const oy = startY + r * spacing;
+                        dots.push({ ox, oy, x: ox, y: oy, vx: 0, vy: 0 });
+                    }
+                }
+            }
+
+            function draw() {
+                if (!bgEnabled || document.visibilityState !== 'visible') {
+                    rafId = null;
+                    return;
+                }
+
+                const w = window.innerWidth;
+                const h = window.innerHeight;
+                ctx.clearRect(0, 0, w, h);
+
+                const inkRgb = getComputedStyle(document.documentElement).getPropertyValue('--color-ink').trim() || '26 26 26';
+                ctx.fillStyle = 'rgb(' + inkRgb.split(/\s+/).join(',') + ')';
+
+                pointer.vx *= 0.85;
+                pointer.vy *= 0.85;
+
+                for (let i = ripples.length - 1; i >= 0; i--) {
+                    const rp = ripples[i];
+                    rp.r += rp.speed;
+                    rp.alpha = Math.max(0, 1 - rp.r / rp.maxR);
+                    if (rp.alpha <= 0.01) ripples.splice(i, 1);
+                }
+
+                const radius = 110;
+
+                for (let i = 0; i < dots.length; i++) {
+                    const d = dots[i];
+                    let fx = (d.ox - d.x) * 0.06;
+                    let fy = (d.oy - d.y) * 0.06;
+                    let boost = 0;
+
+                    if (pointer.active) {
+                        const dx = d.x - pointer.x;
+                        const dy = d.y - pointer.y;
+                        const dist = Math.hypot(dx, dy);
+                        if (dist < radius && dist > 0.1) {
+                            const t = 1 - dist / radius;
+                            const s = t * t;
+                            fx += (dx / dist) * s * 2.6 + pointer.vx * s * 0.18;
+                            fy += (dy / dist) * s * 2.6 + pointer.vy * s * 0.18;
+                            boost = Math.max(boost, s);
+                        }
+                    }
+
+                    for (let j = 0; j < ripples.length; j++) {
+                        const rp = ripples[j];
+                        const dx = d.x - rp.x;
+                        const dy = d.y - rp.y;
+                        const dist = Math.hypot(dx, dy);
+                        const band = Math.abs(dist - rp.r);
+                        if (band < 26 && dist > 0.1) {
+                            const wave = (1 - band / 26) * rp.alpha;
+                            fx += (dx / dist) * wave * 3.2;
+                            fy += (dy / dist) * wave * 3.2;
+                            boost = Math.max(boost, wave);
+                        }
+                    }
+
+                    d.vx = (d.vx + fx) * 0.82;
+                    d.vy = (d.vy + fy) * 0.82;
+                    d.x += d.vx;
+                    d.y += d.vy;
+
+                    const disp = Math.hypot(d.x - d.ox, d.y - d.oy);
+                    const alpha = Math.min(0.4, 0.07 + disp * 0.02 + boost * 0.17);
+                    const r = Math.min(2.1, 0.9 + disp * 0.04 + boost * 0.45);
+
+                    ctx.globalAlpha = alpha;
+                    ctx.beginPath();
+                    ctx.arc(d.x, d.y, r, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+
+                ctx.globalAlpha = 1;
+                rafId = requestAnimationFrame(draw);
+            }
+
+            window.addEventListener('pointermove', function (e) {
+                if (!bgEnabled) return;
+                if (pointer.lastX !== -9999) {
+                    pointer.vx = (e.clientX - pointer.lastX) * 0.25;
+                    pointer.vy = (e.clientY - pointer.lastY) * 0.25;
+                }
+                pointer.x = e.clientX;
+                pointer.y = e.clientY;
+                pointer.lastX = e.clientX;
+                pointer.lastY = e.clientY;
+                pointer.active = true;
+            }, { passive: true });
+
+            window.addEventListener('pointerleave', function () {
+                pointer.active = false;
+                pointer.x = -9999;
+                pointer.y = -9999;
+            });
+
+            window.addEventListener('pointerdown', function (e) {
+                if (!bgEnabled) return;
+                if (e.target.closest('button, a, #music-record')) return;
+                ripples.push({ x: e.clientX, y: e.clientY, r: 6, maxR: 240, speed: 4.4, alpha: 1 });
+            }, { passive: true });
+
+            bgToggle.addEventListener('click', function () {
+                bgEnabled = !bgEnabled;
+                try { localStorage.bgMotion = bgEnabled ? 'on' : 'off'; } catch (_) {}
+                syncToggleUI();
+                if (bgEnabled) {
+                    if (!rafId) draw();
+                } else {
+                    ripples = [];
+                }
+            });
+
+            window.addEventListener('resize', buildGrid);
+            document.addEventListener('visibilitychange', function () {
+                if (document.visibilityState === 'visible' && bgEnabled && !rafId) {
+                    draw();
+                }
+            });
+
+            syncToggleUI();
+            buildGrid();
+            if (bgEnabled) draw();
+        })();
+
+        // ==================== İNTERAKTİF PLAK DÖNÜŞÜ ====================
+        const vinylEl = document.getElementById('music-record');
+        let vinylAngle = 0;
+        let vinylVel = 0;
+        let vinylDragging = false;
+        let vinylPrevAngle = 0;
+        let vinylRaf = null;
+
+        function getVinylPointerAngle(e) {
+            const r = vinylEl.getBoundingClientRect();
+            return Math.atan2(e.clientY - (r.top + r.height / 2), e.clientX - (r.left + r.width / 2)) * (180 / Math.PI);
+        }
+
+        function tickVinyl() {
+            const targetVel = playbackState.isPlaying ? 0.65 : 0;
+            if (!vinylDragging) {
+                vinylVel += (targetVel - vinylVel) * 0.06;
+                vinylAngle = (vinylAngle + vinylVel) % 360;
+            }
+            if (vinylEl) {
+                vinylEl.style.transform = `rotate(${vinylAngle.toFixed(1)}deg)`;
+            }
+            if (vinylDragging || playbackState.isPlaying || Math.abs(vinylVel) > 0.03) {
+                vinylRaf = requestAnimationFrame(tickVinyl);
+            } else {
+                vinylRaf = null;
+            }
+        }
+
+        function ensureVinylSpinning() {
+            if (!vinylRaf) vinylRaf = requestAnimationFrame(tickVinyl);
+        }
+
+        if (vinylEl) {
+            vinylEl.addEventListener('pointerdown', function (e) {
+                vinylDragging = true;
+                vinylEl.setPointerCapture(e.pointerId);
+                vinylPrevAngle = getVinylPointerAngle(e);
+                vinylVel = 0;
+                ensureVinylSpinning();
+            });
+            vinylEl.addEventListener('pointermove', function (e) {
+                if (!vinylDragging) return;
+                const a = getVinylPointerAngle(e);
+                let delta = a - vinylPrevAngle;
+                if (delta > 180) delta -= 360;
+                if (delta < -180) delta += 360;
+                vinylAngle = (vinylAngle + delta) % 360;
+                vinylVel = delta;
+                vinylPrevAngle = a;
+            });
+            vinylEl.addEventListener('pointerup', function () { vinylDragging = false; });
+            vinylEl.addEventListener('pointercancel', function () { vinylDragging = false; });
+        }
+
+        // ==================== ŞARKI OYLAMA (SVG İKON + KV) ====================
+        const VOTES_STORAGE_KEY = 'durusoy_song_votes';
+        let currentPrimaryTrack = null;
+        let currentRecentTracks = [];
+
+        function loadMyVotes() {
+            try {
+                return JSON.parse(localStorage.getItem(VOTES_STORAGE_KEY) || '{}') || {};
+            } catch (_) {
+                return {};
+            }
+        }
+
+        function saveMyVotes(map) {
+            try {
+                localStorage.setItem(VOTES_STORAGE_KEY, JSON.stringify(map));
+            } catch (_) {}
+        }
+
+        const myVotes = loadMyVotes();
+
+        function createThumbSvg(dir, filled) {
+            const ns = 'http://www.w3.org/2000/svg';
+            const svg = document.createElementNS(ns, 'svg');
+            svg.setAttribute('viewBox', '0 0 24 24');
+            svg.setAttribute('fill', filled ? 'currentColor' : 'none');
+            svg.setAttribute('stroke', 'currentColor');
+            svg.setAttribute('stroke-width', '1.6');
+            svg.setAttribute('stroke-linecap', 'round');
+            svg.setAttribute('stroke-linejoin', 'round');
+            svg.setAttribute('class', 'w-3.5 h-3.5');
+
+            const path = document.createElementNS(ns, 'path');
+            path.setAttribute('d', dir === 'up'
+                ? 'M7 10v11M15 5.88L14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88Z'
+                : 'M17 14V3M9 18.12L10 14H4.17a2 2 0 0 1-1.92-2.56l2.33-8A2 2 0 0 1 6.5 2H20a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-2.76a2 2 0 0 0-1.79 1.11L12 22a3.13 3.13 0 0 1-3-3.88Z');
+            svg.appendChild(path);
+            return svg;
+        }
+
+        function syncTrackVotesInMemory(trackId, votes) {
+            if (currentPrimaryTrack && currentPrimaryTrack.id === trackId) {
+                currentPrimaryTrack.votes = votes;
+            }
+            currentRecentTracks.forEach(function (t) {
+                if (t.id === trackId) t.votes = votes;
+            });
+        }
+
+        async function handleTrackVote(track, dir) {
+            if (!track || !track.id || !WORKER_URL) return;
+            const prev = myVotes[track.id] || null;
+            const next = prev === dir ? null : dir;
+
+            const votes = {
+                up: track.votes?.up || 0,
+                down: track.votes?.down || 0
+            };
+            if (prev === 'up') votes.up = Math.max(0, votes.up - 1);
+            if (prev === 'down') votes.down = Math.max(0, votes.down - 1);
+            if (next === 'up') votes.up += 1;
+            if (next === 'down') votes.down += 1;
+
+            if (next) {
+                myVotes[track.id] = next;
+            } else {
+                delete myVotes[track.id];
+            }
+            saveMyVotes(myVotes);
+            syncTrackVotesInMemory(track.id, votes);
+            renderAllMusicVotes(track.id, next);
+
+            try {
+                const res = await fetch(WORKER_URL + '/vote', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        trackId: track.id,
+                        action: next,
+                        prevAction: prev,
+                        name: track.name || '',
+                        artist: track.artist || ''
+                    })
+                });
+                if (res.ok) {
+                    const data = await res.json();
+                    if (data && data.votes) {
+                        syncTrackVotesInMemory(track.id, data.votes);
+                        renderAllMusicVotes(null, null);
+                    }
+                }
+            } catch (_) {}
+        }
+
+        function buildVotePair(track, animId, animDir) {
+            const wrap = document.createElement('div');
+            wrap.className = 'flex items-center gap-2 flex-shrink-0';
+            if (!track || !track.id) return wrap;
+
+            const mine = myVotes[track.id] || null;
+            const counts = track.votes || { up: 0, down: 0 };
+
+            ['up', 'down'].forEach(function (dir) {
+                const isActive = mine === dir;
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'vote-icon-btn inline-flex items-center gap-0.5 py-1 cursor-pointer select-none';
+                if (isActive) btn.setAttribute('data-active', dir);
+                btn.setAttribute('aria-pressed', String(isActive));
+                btn.setAttribute('aria-label', dir === 'up' ? 'Beğen' : 'Beğenme');
+
+                const svg = createThumbSvg(dir, isActive);
+                if (animId === track.id && animDir === dir && isActive) {
+                    svg.classList.add('vote-pop');
+                }
+                btn.appendChild(svg);
+
+                const val = counts[dir] || 0;
+                if (val > 0) {
+                    const num = document.createElement('span');
+                    num.className = 'text-[10px] font-sans tabular-nums leading-none';
+                    num.textContent = String(val);
+                    btn.appendChild(num);
+                }
+
+                btn.addEventListener('click', function (e) {
+                    e.stopPropagation();
+                    handleTrackVote(track, dir);
+                });
+
+                wrap.appendChild(btn);
+            });
+
+            return wrap;
+        }
+
+        function renderAllMusicVotes(animId, animDir) {
+            const mainVotesEl = document.getElementById('music-main-votes');
+            if (mainVotesEl && currentPrimaryTrack) {
+                mainVotesEl.replaceChildren(buildVotePair(currentPrimaryTrack, animId, animDir));
+            }
+            renderRecentTracks(currentRecentTracks, animId, animDir);
+        }
+
+        function renderRecentTracks(recent, animId, animDir) {
             const toggleBtn = document.getElementById('music-recent-toggle');
             const listEl = document.getElementById('music-recent-list');
             if (!toggleBtn || !listEl) return;
@@ -395,18 +837,21 @@
             listEl.replaceChildren();
 
             recent.forEach(function (track) {
+                const row = document.createElement('div');
+                row.className = 'flex items-center gap-2 px-1.5 py-1.5 rounded-xl hover:bg-paper-dark/30 transition-colors duration-200';
+
                 const link = document.createElement('a');
                 link.href = safeUrl(track.url, 'https://open.spotify.com/user/onrdrsy');
                 link.target = '_blank';
                 link.rel = 'noopener noreferrer';
-                link.className = 'flex items-center gap-2.5 px-2 py-1.5 rounded-xl hover:bg-paper-dark/30 transition-colors duration-200';
+                link.className = 'flex items-center gap-2.5 flex-1 min-w-0';
 
                 if (track.image && track.image.startsWith('https://')) {
                     const img = document.createElement('img');
                     img.src = track.image;
                     img.alt = track.name || 'Album Art';
                     img.loading = 'lazy';
-                    img.className = 'w-8 h-8 rounded-lg object-cover flex-shrink-0 border border-paper-dark/40';
+                    img.className = 'w-7 h-7 rounded-md object-cover flex-shrink-0 border border-paper-dark/40';
                     link.appendChild(img);
                 }
 
@@ -418,22 +863,17 @@
                 title.textContent = track.name || '';
                 textWrap.appendChild(title);
 
+                const rel = formatRelativeTime(track.playedAt);
                 const artist = document.createElement('p');
                 artist.className = 'text-[11px] text-ink-light truncate';
-                artist.textContent = track.artist || '';
+                artist.textContent = rel ? `${track.artist || ''} · ${rel}` : (track.artist || '');
                 textWrap.appendChild(artist);
 
                 link.appendChild(textWrap);
+                row.appendChild(link);
+                row.appendChild(buildVotePair(track, animId, animDir));
 
-                const rel = formatRelativeTime(track.playedAt);
-                if (rel) {
-                    const time = document.createElement('span');
-                    time.className = 'text-[10px] text-ink-light/60 flex-shrink-0 tabular-nums';
-                    time.textContent = rel;
-                    link.appendChild(time);
-                }
-
-                listEl.appendChild(link);
+                listEl.appendChild(row);
             });
         }
 
@@ -480,11 +920,9 @@
                     if (data.isPlaying) {
                         statusText.textContent = 'Şu an çalıyor';
                         statusDot.className = 'w-1.5 h-1.5 flex-shrink-0 rounded-full bg-green-500 animate-pulse';
-                        record.style.animationPlayState = 'running';
                     } else {
                         statusText.textContent = 'Son dinlenen';
                         statusDot.className = 'w-1.5 h-1.5 flex-shrink-0 rounded-full bg-ink-light/40';
-                        record.style.animationPlayState = 'paused';
                     }
 
                     if (data.image && data.image.startsWith('https://')) {
@@ -501,8 +939,17 @@
                     playbackState.syncedAt = Date.now();
                     playbackState.refetchTriggered = false;
 
+                    currentPrimaryTrack = {
+                        id: data.id || null,
+                        name: data.name,
+                        artist: data.artist,
+                        votes: data.votes || { up: 0, down: 0 }
+                    };
+                    currentRecentTracks = Array.isArray(data.recent) ? data.recent : [];
+
+                    ensureVinylSpinning();
                     updateProgressUI();
-                    renderRecentTracks(data.recent);
+                    renderAllMusicVotes(null, null);
                 }
             } catch (error) {
                 console.error('Müzik bilgisi güncellenemedi:', error);
